@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +57,8 @@ import com.minjun.englishquest.ui.theme.QuestOrange
 @Composable
 fun HomeScreen(
     state: UserProgressState,
-    onStartLesson: (day: Int, role: SpeakingRole) -> Unit
+    onStartLesson: (day: Int, role: SpeakingRole) -> Unit,
+    onOpenStudyGuide: (day: Int) -> Unit
 ) {
     val stage = ProgressionEngine.partnerStageForXp(state.totalXp)
     val nextXp = ProgressionEngine.nextStageXp(state.totalXp)
@@ -198,7 +200,8 @@ fun HomeScreen(
                 lesson = recommendedDay,
                 progress = recommendedProgress,
                 onStartRoleB = { onStartLesson(recommendedDay.day, SpeakingRole.APP_A_USER_B) },
-                onStartRoleA = { onStartLesson(recommendedDay.day, SpeakingRole.USER_A_APP_B) }
+                onStartRoleA = { onStartLesson(recommendedDay.day, SpeakingRole.USER_A_APP_B) },
+                onOpenStudyGuide = { onOpenStudyGuide(recommendedDay.day) }
             )
         }
 
@@ -289,7 +292,8 @@ private fun TodayMissionCard(
     lesson: LessonDay,
     progress: DayProgress?,
     onStartRoleB: () -> Unit,
-    onStartRoleA: () -> Unit
+    onStartRoleA: () -> Unit,
+    onOpenStudyGuide: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -379,6 +383,20 @@ private fun TodayMissionCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onOpenStudyGuide,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    text = "📖 DAY ${lesson.day} 단어 · 문법 미리 보기",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = QuestDeepBlue
+                )
             }
         }
     }

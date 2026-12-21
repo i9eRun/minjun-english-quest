@@ -12,13 +12,15 @@ import com.minjun.englishquest.data.ProgressRepository
 import com.minjun.englishquest.engine.ProgressionEngine
 import com.minjun.englishquest.engine.SpeechController
 import com.minjun.englishquest.engine.SpeechEvaluator
+import com.minjun.englishquest.model.DeviceVoiceOption
 import com.minjun.englishquest.model.EvaluationResult
 import com.minjun.englishquest.model.HintLevel
 import com.minjun.englishquest.model.LessonDay
-import com.minjun.englishquest.model.ParentCoupon
 import com.minjun.englishquest.model.RewardSummary
 import com.minjun.englishquest.model.SpeakingRole
 import com.minjun.englishquest.model.UserProgressState
+import com.minjun.englishquest.model.VoiceAccent
+import com.minjun.englishquest.model.VoicePreset
 import com.minjun.englishquest.update.GitHubUpdater
 import com.minjun.englishquest.update.UpdateInfo
 import kotlinx.coroutines.delay
@@ -69,6 +71,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val updater = GitHubUpdater(application)
 
     val progressState: StateFlow<UserProgressState> = repository.state
+    val availableEnglishVoices: StateFlow<List<DeviceVoiceOption>> = speechController.englishVoices
+    val availableKoreanVoices: StateFlow<List<DeviceVoiceOption>> = speechController.koreanVoices
 
     private val _session = MutableStateFlow(RoleplaySessionState())
     val session: StateFlow<RoleplaySessionState> = _session.asStateFlow()
@@ -109,8 +113,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         startLesson(current.lesson.day, current.role.swapped())
     }
 
+    // ==================== 음성 다양화 설정 ====================
+
+    fun applyVoicePreset(preset: VoicePreset) {
+        repository.updateSettings {
+            it.copy(
+                voicePreset = preset,
+                speechRate = preset.speechRate,
+                speechPitch = preset.speechPitch
+            )
+        }
+    }
+
+    fun cycleVoicePreset() {
+        val all = VoicePreset.entries
+        val currentIdx = all.indexOf(progressState.value.settings.voicePreset)
+        val next = all[(currentIdx + 1) % all.size]
+        applyVoicePreset(next)
+    }
+
+    fun setVoiceAccent(accent: VoiceAccent) {
+        repository.updateSettings {
+            it.copy(
+                voiceAccent = accent,
+                englishVoiceName = "" // 억양을 바꾸면 해당 억양 최적 음성 자동 선택
+            )
+        }
+    }
+
     fun setSpeechRate(rate: Float) {
-        repository.updateSettings { it.copy(speechRate = rate) }
+        repository.updateSettings { it.copy(speechRate = rate.coerceIn(0.60f, 1.25f)) }
+    }
+
+    fun setSpeechPitch(pitch: Float) {
+        repository.updateSettings { it.copy(speechPitch = pitch.coerceIn(0.70f, 1.35f)) }
+    }
+
+    fun setEnglishVoiceName(voiceName: String) {
+        repository.updateSettings { it.copy(englishVoiceName = voiceName) }
+    }
+
+    fun setKoreanVoiceName(voiceName: String) {
+        repository.updateSettings { it.copy(koreanVoiceName = voiceName) }
+    }
+
+    fun setKoreanAlarmTone(rate: Float, pitch: Float) {
+        repository.updateSettings {
+            it.copy(
+                koreanAlarmRate = rate.coerceIn(0.70f, 1.20f),
+                koreanAlarmPitch = pitch.coerceIn(0.80f, 1.30f)
+            )
+        }
+    }
+
+    fun refreshDeviceVoices() {
+        speechController.refreshAvailableVoices()
+    }
+
+    fun previewEnglishVoice(sampleText: String = "Hello, Minjun! Let's speak English together!") {
+        speakLine(sampleText)
     }
 
     fun cycleHintLevel() {
@@ -125,10 +186,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun speakLine(englishText: String) {
+        val settings = progressState.value.settings
         speechController.stopListening()
         speechController.speakEnglish(
             text = englishText,
-            speechRate = progressState.value.settings.speechRate
+            speechRate = settings.speechRate,
+            speechPitch = settings.speechPitch,
+            accent = settings.voiceAccent,
+            preferredVoiceName = settings.englishVoiceName
         )
     }
 
@@ -145,6 +210,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         speechController.startListeningEnglish(
+            accent = progressState.value.settings.voiceAccent,
             onReady = {
                 _session.value = _session.value.copy(isListening = true, errorMessage = null)
             },
@@ -192,10 +258,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _session.value = _session.value.copy(isListening = false)
     }
 
-    /**
-     * 어린이가 마이크 인식에 2회 이상 실패했을 때 좌절하지 않도록
-     * 따라 말하기 연습 후 다음 턴으로 넘길 수 있는 보조 기능.
-     */
     fun passCurrentTurnWithPractice() {
         val active = _session.value
         val line = active.currentLine ?: return
@@ -221,10 +283,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val line = active.currentLine ?: return
         if (active.isUsersTurn(line.speaker)) return
 
+        val settings = progressState.value.settings
         _session.value = active.copy(isAppSpeaking = true, errorMessage = null, lastEvaluation = null)
         speechController.speakEnglish(
             text = line.english,
-            speechRate = progressState.value.settings.speechRate
+            speechRate = settings.speechRate,
+            speechPitch = settings.speechPitch,
+            accent = settings.voiceAccent,
+            preferredVoiceName = settings.englishVoiceName
         ) {
             viewModelScope.launch {
                 _session.value = _session.value.copy(isAppSpeaking = false)
@@ -316,19 +382,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun previewAlarmVoice() {
+        val settings = progressState.value.settings
+        val speakKo = {
+            speechController.speakKorean(
+                text = "민준아, 영어공부하자!",
+                speechRate = settings.koreanAlarmRate,
+                speechPitch = settings.koreanAlarmPitch,
+                preferredVoiceName = settings.koreanVoiceName
+            )
+        }
         try {
             val mp = MediaPlayer.create(getApplication(), R.raw.alarm_chime)
             if (mp != null) {
                 mp.setOnCompletionListener {
                     it.release()
-                    speechController.speakKorean("민준아, 영어공부하자!")
+                    speakKo()
                 }
                 mp.start()
             } else {
-                speechController.speakKorean("민준아, 영어공부하자!")
+                speakKo()
             }
         } catch (_: Exception) {
-            speechController.speakKorean("민준아, 영어공부하자!")
+            speakKo()
         }
     }
 
@@ -353,12 +428,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (it.milestoneDay == milestoneDay) it.copy(claimed = true) else it
             }
             state.copy(coupons = updated)
-        }
-    }
-
-    fun updateParentPin(newPin: String) {
-        if (newPin.length == 4 && newPin.all { it.isDigit() }) {
-            repository.updateSettings { it.copy(parentPin = newPin) }
         }
     }
 

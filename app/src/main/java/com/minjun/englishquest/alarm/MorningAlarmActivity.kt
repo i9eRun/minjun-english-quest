@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minjun.englishquest.MainActivity
 import com.minjun.englishquest.R
+import com.minjun.englishquest.data.ProgressRepository
 import com.minjun.englishquest.engine.SpeechController
 
 class MorningAlarmActivity : ComponentActivity() {
@@ -159,7 +160,13 @@ class MorningAlarmActivity : ComponentActivity() {
     private fun speakWakeUpPhrase() {
         if (repeatCount >= 3) return
         repeatCount++
-        speechController?.speakKorean("민준아, 영어공부하자!") {
+        val settings = ProgressRepository(this).state.value.settings
+        speechController?.speakKorean(
+            text = "민준아, 영어공부하자!",
+            speechRate = settings.koreanAlarmRate,
+            speechPitch = settings.koreanAlarmPitch,
+            preferredVoiceName = settings.koreanVoiceName
+        ) {
             if (repeatCount < 3) {
                 handler.postDelayed({ speakWakeUpPhrase() }, 2500L)
             }

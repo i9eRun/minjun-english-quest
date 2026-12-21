@@ -21,6 +21,29 @@ data class LessonDay(
     val lines: List<DialogueLine>
 )
 
+@Serializable
+data class VocabItem(
+    val word: String,
+    val meaning: String,
+    val pronunciation: String
+)
+
+@Serializable
+data class GrammarPoint(
+    val pattern: String,
+    val explanation: String,
+    val exampleEn: String,
+    val exampleKo: String
+)
+
+@Serializable
+data class LessonStudyGuide(
+    val day: Int,
+    val keyWords: List<VocabItem>,
+    val grammarPoints: List<GrammarPoint>,
+    val studyTip: String
+)
+
 enum class SpeakingRole(val labelKo: String, val shortLabel: String) {
     APP_A_USER_B("앱이 A · 민준이가 B", "민준 = B"),
     USER_A_APP_B("민준이가 A · 앱이 B", "민준 = A");
@@ -37,6 +60,40 @@ enum class HintLevel(val labelKo: String) {
     MEDIUM("보통 (영어+뜻)"),
     CHALLENGE("도전 (뜻만 보고 말하기)")
 }
+
+@Serializable
+enum class VoiceAccent(
+    val languageTag: String,
+    val labelKo: String,
+    val flag: String
+) {
+    US("en-US", "미국 영어", "🇺🇸"),
+    UK("en-GB", "영국 영어", "🇬🇧"),
+    AU("en-AU", "호주 영어", "🇦🇺"),
+    CA("en-CA", "캐나다 영어", "🇨🇦")
+}
+
+@Serializable
+enum class VoicePreset(
+    val labelKo: String,
+    val emoji: String,
+    val speechRate: Float,
+    val speechPitch: Float,
+    val description: String
+) {
+    FRIENDLY_BUDDY("친근한 스피키", "🐉", 0.90f, 1.05f, "기본 추천! 자연스럽고 밝은 목소리"),
+    KID_FRIEND("또래 친구", "👦", 0.96f, 1.24f, "경쾌하고 높은 톤의 친구 목소리"),
+    TEACHER("차분한 선생님", "🧑‍🏫", 0.84f, 0.94f, "또박또박 정확하게 들려주는 목소리"),
+    DEEP_HERO("멋진 히어로", "🤖", 0.88f, 0.78f, "낮고 듬직한 로봇·히어로 목소리"),
+    SLOW_LEARNER("느리게 연습", "🐢", 0.70f, 1.00f, "처음 듣는 문장을 천천히 따라 말할 때")
+}
+
+data class DeviceVoiceOption(
+    val name: String,
+    val displayLabel: String,
+    val localeTag: String,
+    val isNetworkRequired: Boolean
+)
 
 @Serializable
 data class DayProgress(
@@ -72,7 +129,14 @@ data class AppSettings(
     val alarmHour: Int = 9,
     val alarmMinute: Int = 0,
     val skipAlarmIfStudiedToday: Boolean = false,
-    val speechRate: Float = 0.9f,
+    val speechRate: Float = 0.90f,
+    val speechPitch: Float = 1.05f,
+    val voiceAccent: VoiceAccent = VoiceAccent.US,
+    val voicePreset: VoicePreset = VoicePreset.FRIENDLY_BUDDY,
+    val englishVoiceName: String = "",
+    val koreanVoiceName: String = "",
+    val koreanAlarmPitch: Float = 1.08f,
+    val koreanAlarmRate: Float = 0.95f,
     val hintLevel: HintLevel = HintLevel.EASY,
     val parentPin: String = "1234",
     val githubOwner: String = "",

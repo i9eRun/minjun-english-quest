@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minjun.englishquest.model.DialogueLine
 import com.minjun.englishquest.model.HintLevel
+import com.minjun.englishquest.model.VoicePreset
 import com.minjun.englishquest.ui.RoleplaySessionState
 import com.minjun.englishquest.ui.theme.QuestBlue
 import com.minjun.englishquest.ui.theme.QuestCoral
@@ -69,12 +70,13 @@ import com.minjun.englishquest.ui.theme.QuestOrange
 @Composable
 fun RoleplayScreen(
     session: RoleplaySessionState,
-    speechRate: Float,
+    voicePreset: VoicePreset,
     hintLevel: HintLevel,
     onBack: () -> Unit,
     onSwapRole: () -> Unit,
-    onToggleSpeed: () -> Unit,
+    onCycleVoicePreset: () -> Unit,
     onCycleHint: () -> Unit,
+    onOpenStudyGuide: () -> Unit,
     onSpeakText: (String) -> Unit,
     onMicClick: () -> Unit,
     onPracticePass: () -> Unit
@@ -171,20 +173,20 @@ fun RoleplayScreen(
             }
         }
 
-        // 상황 안내 + 속도/힌트 옵션 바
+        // 상황 안내 + 음성 프리셋 / 힌트 / 단어·문법 옵션 바
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AssistChip(
-                onClick = onToggleSpeed,
+                onClick = onCycleVoicePreset,
                 label = {
                     Text(
-                        text = if (speechRate <= 0.78f) "🐢 천천히" else "🐇 보통 속도",
-                        fontSize = 12.sp,
+                        text = "${voicePreset.emoji} ${voicePreset.labelKo}",
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -196,17 +198,27 @@ fun RoleplayScreen(
                         text = when (hintLevel) {
                             HintLevel.EASY -> "💡 쉬움"
                             HintLevel.MEDIUM -> "📘 보통"
-                            HintLevel.CHALLENGE -> "🔥 도전(+25XP)"
+                            HintLevel.CHALLENGE -> "🔥 도전"
                         },
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            )
+            AssistChip(
+                onClick = onOpenStudyGuide,
+                label = {
+                    Text(
+                        text = "📖 단어·문법",
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "${(session.currentLineIndex + 1).coerceAtMost(session.lesson.lines.size)} / ${session.lesson.lines.size}",
-                fontSize = 13.sp,
+                text = "${(session.currentLineIndex + 1).coerceAtMost(session.lesson.lines.size)}/${session.lesson.lines.size}",
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = QuestDeepBlue
             )

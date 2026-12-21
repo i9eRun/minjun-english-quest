@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,13 +20,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +46,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minjun.englishquest.BuildConfig
 import com.minjun.englishquest.alarm.MorningAlarmActivity
+import com.minjun.englishquest.model.DeviceVoiceOption
 import com.minjun.englishquest.model.UserProgressState
+import com.minjun.englishquest.model.VoiceAccent
+import com.minjun.englishquest.model.VoicePreset
 import com.minjun.englishquest.ui.UpdateUiState
 import com.minjun.englishquest.ui.theme.QuestBlue
 import com.minjun.englishquest.ui.theme.QuestDeepBlue
@@ -52,10 +61,22 @@ import com.minjun.englishquest.update.UpdateInfo
 import java.io.File
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     state: UserProgressState,
     updateState: UpdateUiState,
+    englishVoices: List<DeviceVoiceOption>,
+    koreanVoices: List<DeviceVoiceOption>,
+    onApplyVoicePreset: (VoicePreset) -> Unit,
+    onSelectVoiceAccent: (VoiceAccent) -> Unit,
+    onChangeSpeechRate: (Float) -> Unit,
+    onChangeSpeechPitch: (Float) -> Unit,
+    onSelectEnglishVoice: (String) -> Unit,
+    onSelectKoreanVoice: (String) -> Unit,
+    onChangeKoreanAlarmTone: (rate: Float, pitch: Float) -> Unit,
+    onRefreshVoices: () -> Unit,
+    onPreviewEnglishVoice: () -> Unit,
     onToggleAlarm: (Boolean) -> Unit,
     onChangeAlarmTime: (hour: Int, minute: Int) -> Unit,
     onToggleSkipIfStudied: (Boolean) -> Unit,
@@ -74,6 +95,7 @@ fun SettingsScreen(
 
     var pinInput by remember { mutableStateOf("") }
     var parentUnlocked by remember { mutableStateOf(false) }
+    var showAllDeviceEnglishVoices by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -82,7 +104,184 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. 아침 9시 음성 알람 설정
+        // 1. 다양한 영어 음성(목소리·억양·속도·높낮이) 설정
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "🎙️ 영어 음성 스타일 설정",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = QuestDeepBlue
+                        )
+                        TextButton(onClick = onRefreshVoices) {
+                            Text("목록 새로고침", fontSize = 12.sp)
+                        }
+                    }
+                    Text(
+                        text = "캐릭터 목소리, 나라별 억양, 속도·높낮이, 기기 내 TTS 보이스를 자유롭게 바꿔보세요!",
+                        fontSize = 12.sp,
+                        color = Color(0xFF607D8B)
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "1) 캐릭터 목소리 프리셋",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF263238)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        VoicePreset.entries.forEach { preset ->
+                            FilterChip(
+                                selected = settings.voicePreset == preset,
+                                onClick = {
+                                    onApplyVoicePreset(preset)
+                                    onPreviewEnglishVoice()
+                                },
+                                label = {
+                                    Text(
+                                        text = "${preset.emoji} ${preset.labelKo}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    Text(
+                        text = settings.voicePreset.description,
+                        fontSize = 12.sp,
+                        color = QuestBlue,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "2) 나라별 영어 억양",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF263238)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        VoiceAccent.entries.forEach { accent ->
+                            FilterChip(
+                                selected = settings.voiceAccent == accent && settings.englishVoiceName.isBlank(),
+                                onClick = {
+                                    onSelectVoiceAccent(accent)
+                                    onPreviewEnglishVoice()
+                                },
+                                label = {
+                                    Text(
+                                        text = "${accent.flag} ${accent.labelKo}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "3) 말하기 속도: ${String.format(Locale.US, "%.2fx", settings.speechRate)}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Slider(
+                        value = settings.speechRate,
+                        onValueChange = onChangeSpeechRate,
+                        valueRange = 0.60f..1.25f
+                    )
+
+                    Text(
+                        text = "4) 목소리 높낮이(톤): ${String.format(Locale.US, "%.2fx", settings.speechPitch)}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Slider(
+                        value = settings.speechPitch,
+                        onValueChange = onChangeSpeechPitch,
+                        valueRange = 0.70f..1.35f
+                    )
+
+                    if (englishVoices.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "5) 기기 내장 영어 보이스 (${englishVoices.size}개 발견)",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (englishVoices.size > 6) {
+                                TextButton(onClick = { showAllDeviceEnglishVoices = !showAllDeviceEnglishVoices }) {
+                                    Text(if (showAllDeviceEnglishVoices) "접기" else "전체 보기", fontSize = 12.sp)
+                                }
+                            }
+                        }
+
+                        val shownVoices = if (showAllDeviceEnglishVoices) englishVoices else englishVoices.take(6)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = settings.englishVoiceName.isBlank(),
+                                onClick = {
+                                    onSelectEnglishVoice("")
+                                    onPreviewEnglishVoice()
+                                },
+                                label = { Text("✨ 자동 추천", fontSize = 12.sp) }
+                            )
+                            shownVoices.forEach { voiceOpt ->
+                                FilterChip(
+                                    selected = settings.englishVoiceName == voiceOpt.name,
+                                    onClick = {
+                                        onSelectEnglishVoice(voiceOpt.name)
+                                        onPreviewEnglishVoice()
+                                    },
+                                    label = { Text(voiceOpt.displayLabel, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onPreviewEnglishVoice,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = QuestMint)
+                    ) {
+                        Text("🔊 선택한 영어 목소리 미리 듣기", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // 2. 아침 9시 음성 알람 설정 (한국어 음성 스타일 포함)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -189,6 +388,63 @@ fun SettingsScreen(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "알람 한국어 목소리 스타일",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF455A64)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val tones = listOf(
+                            Triple("😊 다정하게", 0.95f, 1.08f),
+                            Triple("⚡ 활기차게", 1.05f, 1.22f),
+                            Triple("🧘 차분하게", 0.88f, 0.92f)
+                        )
+                        tones.forEach { (label, rate, pitch) ->
+                            val selected = kotlin.math.abs(settings.koreanAlarmPitch - pitch) < 0.04f
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    onChangeKoreanAlarmTone(rate, pitch)
+                                    onPreviewAlarmVoice()
+                                },
+                                label = { Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                            )
+                        }
+                    }
+
+                    if (koreanVoices.size > 1) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = settings.koreanVoiceName.isBlank(),
+                                onClick = {
+                                    onSelectKoreanVoice("")
+                                    onPreviewAlarmVoice()
+                                },
+                                label = { Text("기본 한국어", fontSize = 11.sp) }
+                            )
+                            koreanVoices.forEach { kv ->
+                                FilterChip(
+                                    selected = settings.koreanVoiceName == kv.name,
+                                    onClick = {
+                                        onSelectKoreanVoice(kv.name)
+                                        onPreviewAlarmVoice()
+                                    },
+                                    label = { Text(kv.displayLabel, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -200,7 +456,7 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = QuestBlue)
                         ) {
-                            Text("🔊 소리 미리 듣기", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("🔊 알람 미리 듣기", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                         OutlinedButton(
                             onClick = {
@@ -216,7 +472,7 @@ fun SettingsScreen(
             }
         }
 
-        // 2. GitHub 인앱 APK 자동 업데이트
+        // 3. GitHub 인앱 APK 자동 업데이트
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -366,7 +622,7 @@ fun SettingsScreen(
             }
         }
 
-        // 3. 포켓몬 키즈폰(ZEM) 설정 가이드
+        // 4. 포켓몬 키즈폰(ZEM) 설정 가이드
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -384,7 +640,7 @@ fun SettingsScreen(
                     Text(
                         text = "1. 부모님 ZEM 앱에서 '민준이의 영어모험'을 자유 앱(시간 제한 예외)으로 허용해 주세요.\n" +
                             "2. 아침 9시 알람이 정확히 울리도록 기기 설정 > 배터리 최적화에서 이 앱을 '제한 없음'으로 두세요.\n" +
-                            "3. 인앱 자동 업데이트 시 최초 1회 '출처를 알 수 없는 앱 설치 허용'을 켜 주세요.",
+                            "3. 기기 설정 > 일반 > 글자 읽어주기(TTS)에서 영어/한국어 음성 데이터를 추가 다운로드하면 더 다양한 목소리가 나타나요!",
                         fontSize = 13.sp,
                         color = Color(0xFF263238),
                         lineHeight = 20.sp
@@ -393,7 +649,7 @@ fun SettingsScreen(
             }
         }
 
-        // 4. 부모님 보상 쿠폰 관리 (PIN 보호)
+        // 5. 부모님 보상 쿠폰 관리 (PIN 보호)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
