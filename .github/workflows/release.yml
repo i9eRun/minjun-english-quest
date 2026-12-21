@@ -1,0 +1,103 @@
+name: Build & Publish Android Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: '릴리스 버전 태그 (예: v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+      version_code:
+        description: '안드로이드 versionCode 숫자 (예: 1, 2, 3...)'
+        required: true
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: ver
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.version_tag }}"
+            CODE="${{ github.event.inputs.version_code }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            CODE="${GITHUB_RUN_NUMBER}"
+          fi
+          CLEAN_VER="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "version_code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+
+      - name: Decode Release Keystore (if configured in Secrets)
+        id: keystore
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > release-keystore.jks
+          echo "path=$(pwd)/release-keystore.jks" >> "$GITHUB_OUTPUT"
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run Unit Tests
+        env:
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPO_NAME: ${{ github.event.repository.name }}
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build Release APK
+        env:
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPO_NAME: ${{ github.event.repository.name }}
+          APP_VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+          APP_VERSION_CODE: ${{ steps.ver.outputs.version_code }}
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Prepare APK with fixed filename for direct URL & in-app update
+        shell: bash
+        run: |
+          APK_SOURCE=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK_SOURCE" minjun-english-quest.apk
+          ls -lh minjun-english-quest.apk
+
+      - name: Create GitHub Release & Upload APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "민준이의 영어모험 ${{ steps.ver.outputs.tag }}"
+          body: |
+            ### 🐉 민준이의 방학 영어 모험 (${{ steps.ver.outputs.tag }})
+            - 포켓몬 키즈폰 전 세대(Android 9 ~ 15) 호환 APK
+            - 앱 내 설정 > **최신 버전 확인하기**에서 바로 자동 업데이트 가능합니다!
+            - 직접 다운로드: `minjun-english-quest.apk`
+          files: |
+            minjun-english-quest.apk
+          generate_release_notes: true
