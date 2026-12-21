@@ -17,7 +17,7 @@ val appVersionName = providers.gradleProperty("appVersionName")
 
 val githubOwner = providers.gradleProperty("githubOwner")
     .orElse(providers.environmentVariable("GITHUB_REPOSITORY_OWNER"))
-    .orElse("YOUR_GITHUB_USERNAME")
+    .orElse("i9eRun")
 
 val githubRepo = providers.gradleProperty("githubRepo")
     .orElse(providers.environmentVariable("GITHUB_REPO_NAME"))

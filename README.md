@@ -8,10 +8,10 @@
 ## 📲 최신 APK 바로 다운로드
 
 GitHub Releases에 릴리스가 발행되면 아래 **고정 다운로드 주소**로 언제든 최신 APK를 받을 수 있습니다.  
-*(저장소를 올린 뒤 `<GITHUB_계정명>`을 본인 계정으로 바꾸어 북마크하세요)*
+*(안드로이드 기기 브라우저에서 위 링크를 누르면 최신 버전 APK가 바로 내려받아집니다)*
 
 - **최신 APK 직접 다운로드:**  
-  `https://github.com/<GITHUB_계정명>/minjun-english-quest/releases/latest/download/minjun-english-quest.apk`
+  https://github.com/i9eRun/minjun-english-quest/releases/latest/download/minjun-english-quest.apk
 - 앱 설치 후에는 **앱 내 [알람·설정] → [최신 버전 확인하기]** 버튼으로 GitHub에서 새 APK를 자동 다운로드 및 설치할 수 있습니다.
 
 ---
@@ -37,7 +37,7 @@ GitHub Releases에 릴리스가 발행되면 아래 **고정 다운로드 주소
 ### 1) GitHub 저장소 생성 및 푸시
 GitHub에서 **Public 저장소**(`minjun-english-quest`)를 만든 뒤 아래 명령을 실행합니다.
 ```bash
-git remote add origin https://github.com/<본인_계정명>/minjun-english-quest.git
+git remote add origin https://github.com/i9eRun/minjun-english-quest.git
 git push -u origin main
 ```
 
