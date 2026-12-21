@@ -35,9 +35,14 @@ class ProgressRepository(context: Context) {
             UserProgressState()
         }
 
-        // BuildConfig에 주입된 GitHub 소유자/저장소 기본값 적용 (아직 비어있거나 플레이스홀더인 경우)
-        val mergedOwner = loaded.settings.githubOwner.ifBlank { BuildConfig.GITHUB_OWNER }
-        val mergedRepo = loaded.settings.githubRepo.ifBlank { BuildConfig.GITHUB_REPO }
+        // 공용 다운로드 허브(i9eRun/app-releases) 자동 마이그레이션:
+        // 기존 구버전(v1.x~v2.0.0)에서 단일 저장소(minjun-english-quest)로 저장돼 있던 경우 새 공용 허브로 전환
+        val mergedOwner = loaded.settings.githubOwner
+            .takeIf { it.isNotBlank() && it != "YOUR_GITHUB_USERNAME" }
+            ?: BuildConfig.GITHUB_OWNER
+        val mergedRepo = loaded.settings.githubRepo
+            .takeIf { it.isNotBlank() && it != "minjun-english-quest" }
+            ?: BuildConfig.GITHUB_REPO
         return loaded.copy(
             settings = loaded.settings.copy(
                 githubOwner = mergedOwner,

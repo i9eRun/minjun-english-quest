@@ -16,6 +16,23 @@ import okhttp3.Request
 import java.io.File
 import java.util.concurrent.TimeUnit
 
+/**
+ * 공용 다운로드 허브(i9eRun/app-releases)의 앱별 매니페스트(apps/<appId>/latest.json) 모델.
+ */
+@Serializable
+data class HubAppManifest(
+    val appId: String = "",
+    val appName: String = "",
+    val versionName: String = "",
+    val versionCode: Int = 0,
+    val releaseTag: String = "",
+    val apkDownloadUrl: String = "",
+    val releasePageUrl: String = "",
+    val releaseNotes: String = "",
+    val apkSizeBytes: Long = 0L,
+    val updatedAt: String = ""
+)
+
 @Serializable
 data class GitHubReleaseResponse(
     @SerialName("tag_name") val tagName: String = "",
@@ -74,19 +91,75 @@ class GitHubUpdater(private val context: Context) {
         .followRedirects(true)
         .build()
 
-    private val json = Json { ignoreUnknownKeys = true }
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun buildHubManifestUrl(owner: String, repo: String, appId: String): String =
+            "https://raw.githubusercontent.com/$owner/$repo/main/apps/$appId/latest.json"
+
+        fun parseHubManifest(
+            rawJson: String,
+            currentVersionName: String,
+            currentVersionCode: Int
+        ): UpdateInfo? {
+            val manifest = json.decodeFromString<HubAppManifest>(rawJson)
+            if (manifest.apkDownloadUrl.isBlank() || manifest.versionName.isBlank()) return null
+
+            val isNewerByName = VersionComparator.isNewer(manifest.versionName, currentVersionName)
+            val isSameNameNewerCode = !isNewerByName &&
+                !VersionComparator.isNewer(currentVersionName, manifest.versionName) &&
+                manifest.versionCode > currentVersionCode
+
+            return UpdateInfo(
+                latestVersion = manifest.versionName.removePrefix("v"),
+                releaseTitle = manifest.releaseTag.ifBlank { "v${manifest.versionName}" },
+                releaseNotes = manifest.releaseNotes.ifBlank { "새로운 학습 기능 및 안정성 개선" },
+                apkDownloadUrl = manifest.apkDownloadUrl,
+                releasePageUrl = manifest.releasePageUrl,
+                apkSizeBytes = manifest.apkSizeBytes,
+                isUpdateAvailable = isNewerByName || isSameNameNewerCode
+            )
+        }
+    }
 
     suspend fun checkLatestRelease(
         owner: String,
         repo: String,
-        currentVersionName: String
+        appId: String,
+        currentVersionName: String,
+        currentVersionCode: Int
     ): Result<UpdateInfo> = withContext(Dispatchers.IO) {
-        if (owner.isBlank() || owner == "YOUR_GITHUB_USERNAME" || repo.isBlank()) {
+        if (owner.isBlank() || repo.isBlank()) {
             return@withContext Result.failure(
-                IllegalStateException("설정에서 GitHub 계정명과 저장소 이름을 입력해 주세요.")
+                IllegalStateException("설정에서 GitHub 다운로드 허브 주소를 입력해 주세요.")
             )
         }
 
+        // 1순위: 공용 다운로드 허브(app-releases)의 앱별 매니페스트(apps/<appId>/latest.json) 조회
+        if (appId.isNotBlank()) {
+            try {
+                val manifestUrl = buildHubManifestUrl(owner, repo, appId) + "?t=${System.currentTimeMillis()}"
+                val req = Request.Builder()
+                    .url(manifestUrl)
+                    .header("User-Agent", "MinjunEnglishQuest-Android")
+                    .header("Cache-Control", "no-cache")
+                    .build()
+
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val raw = resp.body?.string().orEmpty()
+                        val info = parseHubManifest(raw, currentVersionName, currentVersionCode)
+                        if (info != null) {
+                            return@withContext Result.success(info)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // 폴백: 단일 저장소 GitHub Releases API 시도
+            }
+        }
+
+        // 2순위 폴백: 단일 앱 저장소의 GitHub Releases API (/releases/latest) 조회
         try {
             val apiUrl = "https://api.github.com/repos/$owner/$repo/releases/latest"
             val request = Request.Builder()
@@ -98,7 +171,7 @@ class GitHubUpdater(private val context: Context) {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     val reason = when (response.code) {
-                        404 -> "아직 GitHub 릴리스가 없거나 저장소 주소가 잘못되었어요. ($owner/$repo)"
+                        404 -> "다운로드 허브($owner/$repo)에서 릴리스 정보를 찾을 수 없어요."
                         403 -> "GitHub API 요청 한도를 초과했어요. 잠시 후 다시 시도해 주세요."
                         else -> "업데이트 서버 응답 오류 (HTTP ${response.code})"
                     }

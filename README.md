@@ -5,14 +5,15 @@
 
 ---
 
-## 📲 최신 APK 바로 다운로드
+## 📲 최신 APK 바로 다운로드 (공용 앱 다운로드 허브)
 
-GitHub Releases에 릴리스가 발행되면 아래 **고정 다운로드 주소**로 언제든 최신 APK를 받을 수 있습니다.  
-*(안드로이드 기기 브라우저에서 위 링크를 누르면 최신 버전 APK가 바로 내려받아집니다)*
+모든 앱의 APK 다운로드와 인앱 자동 업데이트는 공용 다운로드 전용 저장소(**`i9eRun/app-releases`**)에서 통합 제공됩니다.
 
-- **최신 APK 직접 다운로드:**  
-  https://github.com/i9eRun/minjun-english-quest/releases/latest/download/minjun-english-quest.apk
-- 앱 설치 후에는 **앱 내 [알람·설정] → [최신 버전 확인하기]** 버튼으로 GitHub에서 새 APK를 자동 다운로드 및 설치할 수 있습니다.
+- **🌐 모바일 앱 다운로드 센터 (북마크 추천):**  
+  https://i9erun.github.io/app-releases/
+- **📦 공용 다운로드 허브 저장소:**  
+  https://github.com/i9eRun/app-releases
+- 앱 설치 후에는 **앱 내 [음성·설정] → [최신 버전 확인하기]**에서 공용 허브(`i9eRun/app-releases`)의 최신 APK를 자동 다운로드 및 설치할 수 있습니다.
 
 ---
 

@@ -1,8 +1,11 @@
 package com.minjun.englishquest
 
 import com.minjun.englishquest.alarm.AlarmScheduler
+import com.minjun.englishquest.update.GitHubUpdater
 import com.minjun.englishquest.update.VersionComparator
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -13,9 +16,41 @@ class VersionAndAlarmTest {
     fun semVerComparisonDetectsNewerVersions() {
         assertTrue(VersionComparator.isNewer("v1.0.1", "1.0.0"))
         assertTrue(VersionComparator.isNewer("v1.2.0", "1.1.9"))
-        assertTrue(VersionComparator.isNewer("2.0.0", "1.9.9"))
+        assertTrue(VersionComparator.isNewer("2.1.0", "2.0.0"))
         assertFalse(VersionComparator.isNewer("v1.0.0", "1.0.0"))
         assertFalse(VersionComparator.isNewer("v0.9.5", "1.0.0"))
+    }
+
+    @Test
+    fun hubManifestParserDetectsNewVersionAndBuildsCorrectUrl() {
+        val url = GitHubUpdater.buildHubManifestUrl("i9eRun", "app-releases", "minjun-english-quest")
+        assertEquals(
+            "https://raw.githubusercontent.com/i9eRun/app-releases/main/apps/minjun-english-quest/latest.json",
+            url
+        )
+
+        val sampleJson = """
+            {
+              "appId": "minjun-english-quest",
+              "appName": "민준이의 영어모험",
+              "versionName": "2.2.0",
+              "versionCode": 6,
+              "releaseTag": "minjun-english-quest-v2.2.0",
+              "apkDownloadUrl": "https://github.com/i9eRun/app-releases/releases/download/minjun-english-quest-v2.2.0/minjun-english-quest.apk",
+              "releasePageUrl": "https://github.com/i9eRun/app-releases/releases/tag/minjun-english-quest-v2.2.0",
+              "releaseNotes": "새 스테이지 추가",
+              "apkSizeBytes": 2900000
+            }
+        """.trimIndent()
+
+        val info = GitHubUpdater.parseHubManifest(sampleJson, "2.1.0", 4)
+        assertNotNull(info)
+        assertTrue(info!!.isUpdateAvailable)
+        assertEquals("2.2.0", info.latestVersion)
+
+        val sameInfo = GitHubUpdater.parseHubManifest(sampleJson, "2.2.0", 6)
+        assertNotNull(sameInfo)
+        assertFalse(sameInfo!!.isUpdateAvailable)
     }
 
     @Test

@@ -16,11 +16,16 @@ val appVersionName = providers.gradleProperty("appVersionName")
     .orElse("1.0.0")
 
 val githubOwner = providers.gradleProperty("githubOwner")
+    .orElse(providers.environmentVariable("UPDATE_HUB_OWNER"))
     .orElse(providers.environmentVariable("GITHUB_REPOSITORY_OWNER"))
     .orElse("i9eRun")
 
 val githubRepo = providers.gradleProperty("githubRepo")
-    .orElse(providers.environmentVariable("GITHUB_REPO_NAME"))
+    .orElse(providers.environmentVariable("UPDATE_HUB_REPO"))
+    .orElse("app-releases")
+
+val updateAppId = providers.gradleProperty("updateAppId")
+    .orElse(providers.environmentVariable("UPDATE_APP_ID"))
     .orElse("minjun-english-quest")
 
 android {
@@ -42,6 +47,7 @@ android {
 
         buildConfigField("String", "GITHUB_OWNER", "\"${githubOwner.get()}\"")
         buildConfigField("String", "GITHUB_REPO", "\"${githubRepo.get()}\"")
+        buildConfigField("String", "UPDATE_APP_ID", "\"${updateAppId.get()}\"")
     }
 
     signingConfigs {

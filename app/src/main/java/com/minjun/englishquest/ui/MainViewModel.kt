@@ -782,7 +782,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = updater.checkLatestRelease(
                 owner = settings.githubOwner,
                 repo = settings.githubRepo,
-                currentVersionName = BuildConfig.VERSION_NAME
+                appId = BuildConfig.UPDATE_APP_ID,
+                currentVersionName = BuildConfig.VERSION_NAME,
+                currentVersionCode = BuildConfig.VERSION_CODE
             )
             result.fold(
                 onSuccess = { info ->

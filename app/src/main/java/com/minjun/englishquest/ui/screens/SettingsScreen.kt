@@ -509,14 +509,14 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "🔄 앱 업데이트 (GitHub 자동 연동)",
+                        text = "🔄 앱 업데이트 (공용 다운로드 허브 연동)",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = QuestDeepBlue
                     )
                     Text(
-                        text = "현재 버전: v${BuildConfig.VERSION_NAME} (코드 ${BuildConfig.VERSION_CODE})",
-                        fontSize = 13.sp,
+                        text = "현재 버전: v${BuildConfig.VERSION_NAME} · 허브: ${settings.githubOwner}/${settings.githubRepo} (${BuildConfig.UPDATE_APP_ID})",
+                        fontSize = 12.sp,
                         color = Color(0xFF607D8B)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -616,7 +616,7 @@ fun SettingsScreen(
                     HorizontalDivider()
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "GitHub 저장소 연결 주소",
+                        text = "공용 다운로드 허브 저장소 주소 (기본: i9eRun / app-releases)",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF455A64)
