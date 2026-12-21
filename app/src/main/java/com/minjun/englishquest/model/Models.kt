@@ -14,6 +14,7 @@ data class DialogueLine(
 data class LessonDay(
     val day: Int,
     val week: Int,
+    val gameTag: String = "로블록스",
     val title: String,
     val subtitle: String,
     val badgeEmoji: String,
@@ -43,6 +44,20 @@ data class LessonStudyGuide(
     val grammarPoints: List<GrammarPoint>,
     val studyTip: String
 )
+
+enum class QuestStage(val number: Int, val shortTitle: String, val emoji: String) {
+    STAGE_1_BRIEFING(1, "단어·문법", "📖"),
+    STAGE_2_SPEAKING(2, "A·B 말하기", "🎙️"),
+    STAGE_3_TYPING(3, "단어 시험", "⌨️"),
+    STAGE_4_SCRAMBLE(4, "문장 조립", "🧩");
+
+    fun next(): QuestStage? = when (this) {
+        STAGE_1_BRIEFING -> STAGE_2_SPEAKING
+        STAGE_2_SPEAKING -> STAGE_3_TYPING
+        STAGE_3_TYPING -> STAGE_4_SCRAMBLE
+        STAGE_4_SCRAMBLE -> null
+    }
+}
 
 enum class SpeakingRole(val labelKo: String, val shortLabel: String) {
     APP_A_USER_B("앱이 A · 민준이가 B", "민준 = B"),
@@ -82,9 +97,9 @@ enum class VoicePreset(
     val description: String
 ) {
     FRIENDLY_BUDDY("친근한 스피키", "🐉", 0.90f, 1.05f, "기본 추천! 자연스럽고 밝은 목소리"),
-    KID_FRIEND("또래 친구", "👦", 0.96f, 1.24f, "경쾌하고 높은 톤의 친구 목소리"),
-    TEACHER("차분한 선생님", "🧑‍🏫", 0.84f, 0.94f, "또박또박 정확하게 들려주는 목소리"),
-    DEEP_HERO("멋진 히어로", "🤖", 0.88f, 0.78f, "낮고 듬직한 로봇·히어로 목소리"),
+    KID_FRIEND("게임 친구", "🎮", 0.96f, 1.24f, "경쾌하고 신나는 또래 친구 목소리"),
+    TEACHER("차분한 코치", "🧑‍🏫", 0.84f, 0.94f, "또박또박 정확하게 들려주는 목소리"),
+    DEEP_HERO("브롤 히어로", "🤖", 0.88f, 0.78f, "낮고 듬직한 로봇·히어로 목소리"),
     SLOW_LEARNER("느리게 연습", "🐢", 0.70f, 1.00f, "처음 듣는 문장을 천천히 따라 말할 때")
 }
 
@@ -98,22 +113,34 @@ data class DeviceVoiceOption(
 @Serializable
 data class DayProgress(
     val day: Int,
+    val stage1Done: Boolean = false,
     val completedRoleB: Boolean = false,
     val completedRoleA: Boolean = false,
+    val stage3TypingDone: Boolean = false,
+    val stage4ScrambleDone: Boolean = false,
     val bestScore: Int = 0,
     val spokenSentencesCount: Int = 0,
     val completedDate: String? = null
 ) {
+    val stage2Done: Boolean
+        get() = completedRoleA || completedRoleB
+
+    val completedStageCount: Int
+        get() = listOf(stage1Done, stage2Done, stage3TypingDone, stage4ScrambleDone).count { it }
+
+    val isPerfect: Boolean
+        get() = stage1Done && stage2Done && stage3TypingDone && stage4ScrambleDone
+
     val stars: Int
         get() = when {
-            completedRoleA && completedRoleB && bestScore >= 85 -> 3
-            completedRoleA && completedRoleB -> 2
-            completedRoleA || completedRoleB -> 1
+            isPerfect -> 3
+            completedStageCount >= 2 -> 2
+            completedStageCount >= 1 -> 1
             else -> 0
         }
 
     val isFullyCompleted: Boolean
-        get() = completedRoleA && completedRoleB
+        get() = isPerfect
 }
 
 @Serializable
@@ -129,6 +156,7 @@ data class AppSettings(
     val alarmHour: Int = 9,
     val alarmMinute: Int = 0,
     val skipAlarmIfStudiedToday: Boolean = false,
+    val sfxEnabled: Boolean = true,
     val speechRate: Float = 0.90f,
     val speechPitch: Float = 1.05f,
     val voiceAccent: VoiceAccent = VoiceAccent.US,
@@ -147,24 +175,30 @@ data class AppSettings(
 data class UserProgressState(
     val dayProgressMap: Map<Int, DayProgress> = emptyMap(),
     val totalXp: Int = 0,
+    val totalCoins: Int = 0,
     val currentStreak: Int = 0,
     val maxStreak: Int = 0,
     val lastStudyDate: String? = null,
     val totalSentencesSpoken: Int = 0,
+    val totalWordsTyped: Int = 0,
+    val totalSentencesAssembled: Int = 0,
     val unlockedBadges: Set<String> = emptySet(),
     val challengeModeClears: Int = 0,
     val coupons: List<ParentCoupon> = listOf(
         ParentCoupon(milestoneDay = 7, title = "1주차 완주! 좋아하는 간식 타임"),
-        ParentCoupon(milestoneDay = 15, title = "절반 돌파! 자유 게임 30분 추가"),
+        ParentCoupon(milestoneDay = 15, title = "절반 돌파! 로블록스/브롤 30분 추가"),
         ParentCoupon(milestoneDay = 30, title = "30일 방학 완주! 스페셜 선물 쿠폰")
     ),
     val settings: AppSettings = AppSettings()
 ) {
     val attendedDaysCount: Int
-        get() = dayProgressMap.values.count { it.completedRoleA || it.completedRoleB }
+        get() = dayProgressMap.values.count { it.completedStageCount >= 1 }
 
-    val fullyClearedDaysCount: Int
-        get() = dayProgressMap.values.count { it.isFullyCompleted }
+    val perfectDaysCount: Int
+        get() = dayProgressMap.values.count { it.isPerfect }
+
+    val playerLevel: Int
+        get() = (totalXp / 150) + 1
 }
 
 enum class PartnerStage(
@@ -173,11 +207,11 @@ enum class PartnerStage(
     val minXp: Int,
     val description: String
 ) {
-    EGG("신비한 알", "🥚", 0, "영어를 말하면 알이 따뜻해져요!"),
-    BABY_DRAGON("아기 드래곤 스피키", "🐣", 150, "알에서 깨어났어요! 민준이와 함께 배워요."),
-    HERO_DRAGON("히어로 스피키", "🦖", 600, "씩씩하게 자랐어요! 영어 대화가 즐거워요."),
-    MEGA_DRAGON("메가 드래곤 스피키", "🐉", 1400, "불꽃처럼 멋지게 진화했어요!"),
-    LEGEND_MASTER("전설의 영어 마스터", "👑", 2400, "30일 모험 완주! 최고의 영어 챔피언!")
+    EGG("신비한 게임 알", "🥚", 0, "퀘스트를 깨면 알에서 전설 파트너가 깨어나요!"),
+    BABY_DRAGON("루키 드래곤 스피키", "🐣", 200, "알에서 부화! 브롤·로블록스 영어 모험 출발!"),
+    HERO_DRAGON("슈퍼 히어로 스피키", "🦖", 800, "파워 업! 4단계 퀘스트를 거침없이 격파!"),
+    MEGA_DRAGON("메가 레전드 스피키", "🐉", 1800, "전설 스킨 해금! 불꽃 콤보 마스터!"),
+    LEGEND_MASTER("그랜드 영어 챔피언", "👑", 3200, "30일 올 클리어! 최고의 게임 영어 챔피언!")
 }
 
 data class BadgeItem(
@@ -200,14 +234,27 @@ data class EvaluationResult(
     val feedbackKo: String
 )
 
+data class ScrambleWordToken(
+    val id: Int,
+    val text: String
+)
+
+data class ScrambleQuestion(
+    val originalEnglish: String,
+    val korean: String,
+    val correctWords: List<String>,
+    val shuffledTokens: List<ScrambleWordToken>
+)
+
 data class RewardSummary(
     val day: Int,
-    val roleCompleted: SpeakingRole,
+    val stageCompleted: QuestStage,
+    val isPerfectClear: Boolean,
     val earnedXp: Int,
+    val earnedCoins: Int,
     val starsAfter: Int,
     val newBadges: List<BadgeItem>,
     val evolvedTo: PartnerStage?,
     val unlockedCoupons: List<ParentCoupon>,
-    val isDayFullyComplete: Boolean,
     val is30DayGraduated: Boolean
 )

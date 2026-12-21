@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -46,14 +46,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.minjun.englishquest.engine.GameSfx
 import com.minjun.englishquest.engine.ProgressionEngine
-import com.minjun.englishquest.model.SpeakingRole
+import com.minjun.englishquest.model.QuestStage
 import com.minjun.englishquest.ui.MainViewModel
 import com.minjun.englishquest.ui.UpdateUiState
 import com.minjun.englishquest.ui.screens.CalendarAndBadgesScreen
 import com.minjun.englishquest.ui.screens.HomeScreen
+import com.minjun.englishquest.ui.screens.QuestScreen
 import com.minjun.englishquest.ui.screens.RewardCelebrationDialog
-import com.minjun.englishquest.ui.screens.RoleplayScreen
 import com.minjun.englishquest.ui.screens.SettingsScreen
 import com.minjun.englishquest.ui.screens.StudyGuideScreen
 import com.minjun.englishquest.ui.theme.MinjunEnglishQuestTheme
@@ -75,7 +76,7 @@ class MainActivity : ComponentActivity() {
 fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
     val context = LocalContext.current
     val progressState by vm.progressState.collectAsState()
-    val session by vm.session.collectAsState()
+    val quest by vm.quest.collectAsState()
     val pendingReward by vm.pendingReward.collectAsState()
     val updateState by vm.updateState.collectAsState()
     val englishVoices by vm.availableEnglishVoices.collectAsState()
@@ -83,7 +84,7 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var studyGuideDay by remember { mutableIntStateOf(ProgressionEngine.nextRecommendedDay(progressState)) }
-    var inRoleplay by remember { mutableStateOf(false) }
+    var inQuest by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -122,17 +123,21 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
         }
     }
 
-    if (inRoleplay) {
-        RoleplayScreen(
-            session = session,
+    if (inQuest) {
+        QuestScreen(
+            quest = quest,
+            dayProgress = progressState.dayProgressMap[quest.lesson.day],
             voicePreset = progressState.settings.voicePreset,
             hintLevel = progressState.settings.hintLevel,
             onBack = {
+                vm.playSfx(GameSfx.CLICK)
                 vm.stopUserSpeaking()
                 vm.speechController.stopSpeaking()
-                inRoleplay = false
+                inQuest = false
             },
-            onSwapRole = { vm.swapRole() },
+            onJumpToStage = { stage -> vm.jumpToStage(stage) },
+            onCompleteStage1 = { vm.completeStage1AndAdvance() },
+            onSwapRole = { vm.swapSpeakingRole() },
             onCycleVoicePreset = {
                 vm.cycleVoicePreset()
                 Toast.makeText(
@@ -142,13 +147,6 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
                 ).show()
             },
             onCycleHint = { vm.cycleHintLevel() },
-            onOpenStudyGuide = {
-                vm.stopUserSpeaking()
-                vm.speechController.stopSpeaking()
-                studyGuideDay = session.lesson.day
-                inRoleplay = false
-                selectedTab = 1
-            },
             onSpeakText = { vm.speakLine(it) },
             onMicClick = {
                 val hasAudio = ContextCompat.checkSelfPermission(
@@ -158,13 +156,22 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
 
                 if (!hasAudio) {
                     permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-                } else if (session.isListening) {
+                } else if (quest.isListening) {
                     vm.stopUserSpeaking()
                 } else {
                     vm.startUserSpeaking()
                 }
             },
-            onPracticePass = { vm.passCurrentTurnWithPractice() }
+            onSkipSpeakingTurn = { vm.skipOrNextSpeakingTurn() },
+            onTypingInputChange = { vm.updateTypingInput(it) },
+            onTypingHintClick = { vm.requestTypingHint() },
+            onTypingSubmit = { vm.submitTypingAnswer() },
+            onTypingSkip = { vm.revealAndSkipTypingWord() },
+            onTapPoolToken = { vm.tapScramblePoolToken(it) },
+            onTapSelectedToken = { vm.tapSelectedScrambleToken(it) },
+            onClearScramble = { vm.clearSelectedScrambleTokens() },
+            onSubmitScramble = { vm.submitScrambleAnswer() },
+            onSkipScramble = { vm.revealAndSkipScrambleQuestion() }
         )
     } else {
         Scaffold(
@@ -172,25 +179,37 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
                 NavigationBar(containerColor = Color.White) {
                     NavigationBarItem(
                         selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Rounded.Home, contentDescription = "홈") },
-                        label = { Text("영어 탐험", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        onClick = {
+                            vm.playSfx(GameSfx.CLICK)
+                            selectedTab = 0
+                        },
+                        icon = { Icon(Icons.Rounded.SportsEsports, contentDescription = "퀘스트") },
+                        label = { Text("게임 퀘스트", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
+                        onClick = {
+                            vm.playSfx(GameSfx.CLICK)
+                            selectedTab = 1
+                        },
                         icon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = "단어와 문법") },
                         label = { Text("단어·문법", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
+                        onClick = {
+                            vm.playSfx(GameSfx.CLICK)
+                            selectedTab = 2
+                        },
                         icon = { Icon(Icons.Rounded.EmojiEvents, contentDescription = "출석과 보상") },
-                        label = { Text("출석·보상", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        label = { Text("트로피·보상", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
+                        onClick = {
+                            vm.playSfx(GameSfx.CLICK)
+                            selectedTab = 3
+                        },
                         icon = { Icon(Icons.Rounded.Settings, contentDescription = "설정") },
                         label = { Text("음성·설정", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     )
@@ -237,29 +256,32 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
                     when (selectedTab) {
                         0 -> HomeScreen(
                             state = progressState,
-                            onStartLesson = { day, role ->
-                                vm.startLesson(day, role)
-                                inRoleplay = true
+                            onStartQuest = { day, stage ->
+                                vm.startQuest(day, stage)
+                                inQuest = true
                             },
-                            onOpenStudyGuide = { day ->
-                                studyGuideDay = day
-                                selectedTab = 1
+                            onTapPartner = {
+                                vm.playSfx(GameSfx.COIN)
+                                vm.previewEnglishVoice("Let's play and learn English, Minjun!")
                             }
                         )
                         1 -> StudyGuideScreen(
                             selectedDay = studyGuideDay,
-                            onSelectDay = { studyGuideDay = it },
+                            onSelectDay = {
+                                vm.playSfx(GameSfx.CLICK)
+                                studyGuideDay = it
+                            },
                             onSpeakEnglish = { vm.speakLine(it) },
-                            onStartRoleplay = { day, role ->
-                                vm.startLesson(day, role)
-                                inRoleplay = true
+                            onStartRoleplay = { day, _ ->
+                                vm.startQuest(day, QuestStage.STAGE_1_BRIEFING)
+                                inQuest = true
                             }
                         )
                         2 -> CalendarAndBadgesScreen(
                             state = progressState,
                             onSelectDay = { day ->
-                                vm.startLesson(day, SpeakingRole.APP_A_USER_B)
-                                inRoleplay = true
+                                vm.startQuest(day, QuestStage.STAGE_1_BRIEFING)
+                                inQuest = true
                             },
                             onClaimCoupon = { milestone ->
                                 vm.markCouponClaimed(milestone)
@@ -280,6 +302,7 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
                             onChangeKoreanAlarmTone = { r, p -> vm.setKoreanAlarmTone(r, p) },
                             onRefreshVoices = { vm.refreshDeviceVoices() },
                             onPreviewEnglishVoice = { vm.previewEnglishVoice() },
+                            onToggleSfx = { vm.setSfxEnabled(it) },
                             onToggleAlarm = { enabled -> vm.updateAlarmSettings(enabled = enabled) },
                             onChangeAlarmTime = { h, m -> vm.updateAlarmSettings(hour = h, minute = m) },
                             onToggleSkipIfStudied = { skip ->
@@ -308,14 +331,15 @@ fun MinjunEnglishQuestApp(vm: MainViewModel = viewModel()) {
     if (reward != null) {
         RewardCelebrationDialog(
             summary = reward,
-            onSwapRoleNext = {
+            onNextDayOrContinue = {
                 vm.dismissRewardDialog()
-                vm.startLesson(reward.day, reward.roleCompleted.swapped())
-                inRoleplay = true
+                val nextDay = (reward.day + 1).coerceAtMost(30)
+                vm.startQuest(nextDay, QuestStage.STAGE_1_BRIEFING)
+                inQuest = true
             },
             onCloseToHome = {
                 vm.dismissRewardDialog()
-                inRoleplay = false
+                inQuest = false
             }
         )
     }

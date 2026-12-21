@@ -3,9 +3,11 @@ package com.minjun.englishquest
 import com.minjun.englishquest.engine.ProgressionEngine
 import com.minjun.englishquest.model.HintLevel
 import com.minjun.englishquest.model.PartnerStage
+import com.minjun.englishquest.model.QuestStage
 import com.minjun.englishquest.model.SpeakingRole
 import com.minjun.englishquest.model.UserProgressState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,39 +15,45 @@ import org.junit.Test
 class ProgressionEngineTest {
 
     @Test
-    fun completingBothAAndBRolesMarksDayFullyCompleteAndUnlocksBadges() {
-        val initial = UserProgressState()
+    fun completingAll4StagesAwardsPerfectClearAndPartnerEvolution() {
+        var state = UserProgressState()
 
-        val (afterB, summaryB) = ProgressionEngine.recordRoleCompletion(
-            currentState = initial,
-            day = 1,
-            role = SpeakingRole.APP_A_USER_B,
-            averageScore = 92,
-            sentencesSpoken = 3,
-            hintLevel = HintLevel.EASY,
-            todayIso = "2026-12-21"
+        val (s1, r1) = ProgressionEngine.recordStageCompletion(
+            currentState = state, day = 1, stage = QuestStage.STAGE_1_BRIEFING, todayIso = "2026-12-21"
         )
-        assertEquals(1, afterB.attendedDaysCount)
-        assertEquals(1, afterB.currentStreak)
-        assertTrue("first_talk" in afterB.unlockedBadges)
-        assertTrue(!summaryB.isDayFullyComplete)
+        assertFalse(r1.isPerfectClear)
+        assertTrue(s1.dayProgressMap[1]!!.stage1Done)
+        state = s1
 
-        val (afterA, summaryA) = ProgressionEngine.recordRoleCompletion(
-            currentState = afterB,
-            day = 1,
-            role = SpeakingRole.USER_A_APP_B,
-            averageScore = 90,
-            sentencesSpoken = 3,
-            hintLevel = HintLevel.CHALLENGE,
-            todayIso = "2026-12-21"
+        val (s2, r2) = ProgressionEngine.recordStageCompletion(
+            currentState = state, day = 1, stage = QuestStage.STAGE_2_SPEAKING,
+            speakingRole = SpeakingRole.APP_A_USER_B, score = 90, sentencesSpoken = 3,
+            hintLevel = HintLevel.EASY, todayIso = "2026-12-21"
         )
-        assertTrue(summaryA.isDayFullyComplete)
-        assertEquals(3, summaryA.starsAfter)
-        assertTrue("role_swap_master" in afterA.unlockedBadges)
-        assertTrue("challenge_hero" in afterA.unlockedBadges)
-        // 60XP (B) + 115XP (A: 50+30+25+10) = 175XP -> evolves from EGG to BABY_DRAGON (150XP)
-        assertNotNull(summaryA.evolvedTo)
-        assertEquals(PartnerStage.BABY_DRAGON, summaryA.evolvedTo)
+        assertFalse(r2.isPerfectClear)
+        assertTrue(s2.dayProgressMap[1]!!.stage2Done)
+        state = s2
+
+        val (s3, r3) = ProgressionEngine.recordStageCompletion(
+            currentState = state, day = 1, stage = QuestStage.STAGE_3_TYPING,
+            score = 100, wordsTyped = 5, todayIso = "2026-12-21"
+        )
+        assertFalse(r3.isPerfectClear)
+        assertTrue(s3.dayProgressMap[1]!!.stage3TypingDone)
+        state = s3
+
+        val (s4, r4) = ProgressionEngine.recordStageCompletion(
+            currentState = state, day = 1, stage = QuestStage.STAGE_4_SCRAMBLE,
+            score = 100, sentencesAssembled = 4, todayIso = "2026-12-21"
+        )
+        assertTrue(r4.isPerfectClear)
+        assertEquals(3, r4.starsAfter)
+        assertEquals(1, s4.perfectDaysCount)
+        assertTrue("first_perfect" in s4.unlockedBadges)
+        assertTrue(s4.totalCoins >= 150)
+        // Total XP = 25 + 45 + 50 + 60 + 80(PERFECT bonus) = 260 >= 200 (BABY_DRAGON)
+        assertNotNull(r4.evolvedTo)
+        assertEquals(PartnerStage.BABY_DRAGON, r4.evolvedTo)
     }
 
     @Test

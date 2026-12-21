@@ -77,6 +77,7 @@ fun SettingsScreen(
     onChangeKoreanAlarmTone: (rate: Float, pitch: Float) -> Unit,
     onRefreshVoices: () -> Unit,
     onPreviewEnglishVoice: () -> Unit,
+    onToggleSfx: (Boolean) -> Unit,
     onToggleAlarm: (Boolean) -> Unit,
     onChangeAlarmTime: (hour: Int, minute: Int) -> Unit,
     onToggleSkipIfStudied: (Boolean) -> Unit,
@@ -276,6 +277,32 @@ fun SettingsScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = QuestMint)
                     ) {
                         Text("🔊 선택한 영어 목소리 미리 듣기", fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "🎵 게임 효과음(SFX) 켜기",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "정답·콤보·코인·PERFECT 팡파레 사운드",
+                                fontSize = 12.sp,
+                                color = Color(0xFF78909C)
+                            )
+                        }
+                        Switch(
+                            checked = settings.sfxEnabled,
+                            onCheckedChange = onToggleSfx
+                        )
                     }
                 }
             }

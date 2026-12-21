@@ -56,6 +56,10 @@ object SpeechEvaluator {
         "ok" to setOf("ok", "okay"),
         "okay" to setOf("ok", "okay"),
         "minjun" to setOf("minjun", "minjoon", "minjun's", "min", "june", "jun"),
+        "roblox" to setOf("roblox", "roadblocks", "robux", "robots", "blocks"),
+        "brawl" to setOf("brawl", "ball", "bro", "broad", "crawl"),
+        "brawler" to setOf("brawler", "roller", "brother", "crawler"),
+        "gg" to setOf("gg", "g", "gee", "jejee", "good"),
         "bulgogi" to setOf("bulgogi", "bulgoki", "pulgogi"),
         "tteokbokki" to setOf("tteokbokki", "tokbokki", "topokki", "dukbokki")
     )

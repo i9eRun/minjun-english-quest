@@ -106,8 +106,8 @@ fun CalendarAndBadgesScreen(
                             for (col in 0 until 5) {
                                 val day = row * 5 + col + 1
                                 val prog = state.dayProgressMap[day]
-                                val attended = prog != null && (prog.completedRoleA || prog.completedRoleB)
-                                val fullyCleared = prog?.isFullyCompleted == true
+                                val attended = prog != null && prog.completedStageCount >= 1
+                                val isPerfect = prog?.isPerfect == true
 
                                 Box(
                                     modifier = Modifier
@@ -116,7 +116,7 @@ fun CalendarAndBadgesScreen(
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             when {
-                                                fullyCleared -> Color(0xFFFFF3C4)
+                                                isPerfect -> Color(0xFFFFF3C4)
                                                 attended -> Color(0xFFE8F5E9)
                                                 else -> Color(0xFFF3F6FA)
                                             }
@@ -133,7 +133,7 @@ fun CalendarAndBadgesScreen(
                                         )
                                         Text(
                                             text = when {
-                                                fullyCleared -> "👑"
+                                                isPerfect -> "👑"
                                                 attended -> "✅"
                                                 else -> "·"
                                             },
@@ -145,7 +145,7 @@ fun CalendarAndBadgesScreen(
                         }
                     }
                     Text(
-                        text = "✅ 1회 완료   👑 A·B 역할 모두 완료 (날짜를 누르면 바로 학습해요!)",
+                        text = "✅ 1단계 이상 진행   👑 4단계 모두 완료(PERFECT!) — 날짜를 눌러 바로 도전!",
                         fontSize = 12.sp,
                         color = Color(0xFF607D8B)
                     )

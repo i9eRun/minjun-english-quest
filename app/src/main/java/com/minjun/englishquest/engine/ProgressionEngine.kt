@@ -4,6 +4,7 @@ import com.minjun.englishquest.model.BadgeItem
 import com.minjun.englishquest.model.DayProgress
 import com.minjun.englishquest.model.HintLevel
 import com.minjun.englishquest.model.PartnerStage
+import com.minjun.englishquest.model.QuestStage
 import com.minjun.englishquest.model.RewardSummary
 import com.minjun.englishquest.model.SpeakingRole
 import com.minjun.englishquest.model.UserProgressState
@@ -13,21 +14,21 @@ import java.time.temporal.ChronoUnit
 object ProgressionEngine {
 
     val allBadges: List<BadgeItem> = listOf(
-        BadgeItem("first_talk", "첫 영어 대화", "🗣️", "처음으로 영어 롤플레이를 완료했어요!"),
-        BadgeItem("role_swap_master", "역할 바꾸기 달인", "🔄", "하루의 A와 B 역할을 모두 클리어했어요!"),
-        BadgeItem("streak_3", "3일 연속 불꽃", "🔥", "3일 연속 빠지지 않고 출석했어요!"),
-        BadgeItem("streak_7", "일주일 개근왕", "⚡", "7일 연속 영어 공부를 해냈어요!"),
-        BadgeItem("streak_14", "2주 습관 마스터", "🌟", "14일 연속 출석 달성!"),
-        BadgeItem("week_1_clear", "1주차 교실 정복", "🎒", "Day 1~7을 모두 완료했어요!"),
-        BadgeItem("week_2_clear", "2주차 스포츠 스타", "⚽", "Day 8~14를 모두 완료했어요!"),
-        BadgeItem("week_3_clear", "3주차 동네 탐험가", "🧭", "Day 15~21을 모두 완료했어요!"),
-        BadgeItem("week_4_clear", "4주차 꿈의 파일럿", "🚀", "Day 22~28을 모두 완료했어요!"),
-        BadgeItem("sentences_30", "30문장 말하기", "💬", "영어로 30문장 이상 소리 내어 말했어요!"),
-        BadgeItem("sentences_100", "100문장 스피커", "🎙️", "영어로 100문장 이상 말했어요!"),
-        BadgeItem("sentences_200", "200문장 슈퍼토커", "🦖", "영어로 200문장 이상 말했어요!"),
-        BadgeItem("challenge_hero", "도전 모드 용사", "🛡️", "도전(뜻만 보고 말하기) 모드를 클리어했어요!"),
+        BadgeItem("first_talk", "첫 퀘스트 출격", "🎮", "처음으로 영어 게임 퀘스트를 시작했어요!"),
+        BadgeItem("first_perfect", "첫 PERFECT 달성", "🏆", "1~4단계를 모두 깨고 첫 PERFECT를 받았어요!"),
+        BadgeItem("role_swap_master", "A·B 역할 마스터", "🔄", "하루의 A와 B 역할을 모두 말해보았어요!"),
+        BadgeItem("typing_pro", "스펠링 저격수", "⌨️", "3단계 단어 타이핑 시험을 20단어 이상 맞췄어요!"),
+        BadgeItem("block_builder", "문장 블록 건축가", "🧩", "4단계 문장 조립을 12문장 이상 완성했어요!"),
+        BadgeItem("streak_3", "3일 연속 콤보", "🔥", "3일 연속 빠지지 않고 출석했어요!"),
+        BadgeItem("streak_7", "일주일 개근왕", "⚡", "7일 연속 영어 퀘스트를 해냈어요!"),
+        BadgeItem("streak_14", "2주 레전드 스트릭", "🌟", "14일 연속 출석 달성!"),
+        BadgeItem("week_1_clear", "1주차 로블록스 정복", "🧱", "Day 1~7을 모두 플레이했어요!"),
+        BadgeItem("week_2_clear", "2주차 브롤 아레나 왕", "⭐", "Day 8~14를 모두 플레이했어요!"),
+        BadgeItem("week_3_clear", "3주차 폴가이즈 왕관", "👑", "Day 15~21을 모두 플레이했어요!"),
+        BadgeItem("week_4_clear", "4주차 드림 개발자", "🚀", "Day 22~28을 모두 플레이했어요!"),
+        BadgeItem("perfect_10", "PERFECT 10회 달성", "💎", "10개 Day를 4단계 PERFECT로 클리어했어요!"),
         BadgeItem("halfway_15", "방학 절반 돌파", "🏅", "15일 이상 출석 도장을 모았어요!"),
-        BadgeItem("vacation_champion", "30일 영어 챔피언", "👑", "방학 30일 전 과정을 완주했어요!")
+        BadgeItem("vacation_champion", "30일 그랜드 챔피언", "🐉", "방학 30일 전 과정을 완주했어요!")
     )
 
     fun partnerStageForXp(xp: Int): PartnerStage =
@@ -39,46 +40,70 @@ object ProgressionEngine {
     fun nextRecommendedDay(state: UserProgressState): Int {
         for (d in 1..30) {
             val progress = state.dayProgressMap[d]
-            if (progress == null || !progress.isFullyCompleted) return d
+            if (progress == null || !progress.isPerfect) return d
         }
         return 30
     }
 
-    fun recordRoleCompletion(
+    fun recordStageCompletion(
         currentState: UserProgressState,
         day: Int,
-        role: SpeakingRole,
-        averageScore: Int,
-        sentencesSpoken: Int,
-        hintLevel: HintLevel,
+        stage: QuestStage,
+        speakingRole: SpeakingRole? = null,
+        score: Int = 100,
+        sentencesSpoken: Int = 0,
+        wordsTyped: Int = 0,
+        sentencesAssembled: Int = 0,
+        hintLevel: HintLevel = HintLevel.EASY,
         todayIso: String = LocalDate.now().toString()
     ): Pair<UserProgressState, RewardSummary> {
         val prevStage = partnerStageForXp(currentState.totalXp)
         val prevDay = currentState.dayProgressMap[day] ?: DayProgress(day = day)
+        val wasPerfectBefore = prevDay.isPerfect
 
-        val wasAlreadyCompletedThisRole = when (role) {
-            SpeakingRole.APP_A_USER_B -> prevDay.completedRoleB
-            SpeakingRole.USER_A_APP_B -> prevDay.completedRoleA
+        val updatedDay = when (stage) {
+            QuestStage.STAGE_1_BRIEFING -> prevDay.copy(
+                stage1Done = true,
+                completedDate = todayIso
+            )
+            QuestStage.STAGE_2_SPEAKING -> prevDay.copy(
+                completedRoleB = prevDay.completedRoleB || speakingRole == SpeakingRole.APP_A_USER_B,
+                completedRoleA = prevDay.completedRoleA || speakingRole == SpeakingRole.USER_A_APP_B,
+                bestScore = maxOf(prevDay.bestScore, score),
+                spokenSentencesCount = prevDay.spokenSentencesCount + sentencesSpoken,
+                completedDate = todayIso
+            )
+            QuestStage.STAGE_3_TYPING -> prevDay.copy(
+                stage3TypingDone = true,
+                bestScore = maxOf(prevDay.bestScore, score),
+                completedDate = todayIso
+            )
+            QuestStage.STAGE_4_SCRAMBLE -> prevDay.copy(
+                stage4ScrambleDone = true,
+                bestScore = maxOf(prevDay.bestScore, score),
+                completedDate = todayIso
+            )
         }
 
-        val updatedDay = prevDay.copy(
-            completedRoleB = prevDay.completedRoleB || role == SpeakingRole.APP_A_USER_B,
-            completedRoleA = prevDay.completedRoleA || role == SpeakingRole.USER_A_APP_B,
-            bestScore = maxOf(prevDay.bestScore, averageScore),
-            spokenSentencesCount = prevDay.spokenSentencesCount + sentencesSpoken,
-            completedDate = todayIso
-        )
+        val nowPerfect = updatedDay.isPerfect
+        val firstPerfectAchieved = !wasPerfectBefore && nowPerfect
 
-        // XP 계산: 첫 클리어 50XP, 반복 복습 20XP, A/B 모두 클리어 보너스 +30XP, 도전 모드 +25XP
-        var earnedXp = if (wasAlreadyCompletedThisRole) 20 else 50
-        if (!prevDay.isFullyCompleted && updatedDay.isFullyCompleted) {
-            earnedXp += 30
+        var earnedXp = when (stage) {
+            QuestStage.STAGE_1_BRIEFING -> if (prevDay.stage1Done) 10 else 25
+            QuestStage.STAGE_2_SPEAKING -> 45 + if (hintLevel == HintLevel.CHALLENGE) 20 else 0
+            QuestStage.STAGE_3_TYPING -> if (prevDay.stage3TypingDone) 20 else 50
+            QuestStage.STAGE_4_SCRAMBLE -> if (prevDay.stage4ScrambleDone) 25 else 60
         }
-        if (hintLevel == HintLevel.CHALLENGE) {
-            earnedXp += 25
+        var earnedCoins = when (stage) {
+            QuestStage.STAGE_1_BRIEFING -> 10
+            QuestStage.STAGE_2_SPEAKING -> 25
+            QuestStage.STAGE_3_TYPING -> 30
+            QuestStage.STAGE_4_SCRAMBLE -> 35
         }
-        if (averageScore >= 90) {
-            earnedXp += 10
+
+        if (firstPerfectAchieved) {
+            earnedXp += 80
+            earnedCoins += 50
         }
 
         val newStreak = calculateNewStreak(currentState.lastStudyDate, currentState.currentStreak, todayIso)
@@ -88,18 +113,18 @@ object ProgressionEngine {
             put(day, updatedDay)
         }
 
-        val newTotalXp = currentState.totalXp + earnedXp
-        val newTotalSentences = currentState.totalSentencesSpoken + sentencesSpoken
-        val newChallengeClears = currentState.challengeModeClears + if (hintLevel == HintLevel.CHALLENGE) 1 else 0
-
         val tempState = currentState.copy(
             dayProgressMap = updatedMap,
-            totalXp = newTotalXp,
+            totalXp = currentState.totalXp + earnedXp,
+            totalCoins = currentState.totalCoins + earnedCoins,
             currentStreak = newStreak,
             maxStreak = newMaxStreak,
             lastStudyDate = todayIso,
-            totalSentencesSpoken = newTotalSentences,
-            challengeModeClears = newChallengeClears
+            totalSentencesSpoken = currentState.totalSentencesSpoken + sentencesSpoken,
+            totalWordsTyped = currentState.totalWordsTyped + wordsTyped,
+            totalSentencesAssembled = currentState.totalSentencesAssembled + sentencesAssembled,
+            challengeModeClears = currentState.challengeModeClears +
+                if (stage == QuestStage.STAGE_2_SPEAKING && hintLevel == HintLevel.CHALLENGE) 1 else 0
         )
 
         val newlyUnlockedBadgeIds = evaluateBadges(tempState) - currentState.unlockedBadges
@@ -109,8 +134,8 @@ object ProgressionEngine {
             unlockedBadges = currentState.unlockedBadges + newlyUnlockedBadgeIds
         )
 
-        val newStage = partnerStageForXp(finalState.totalXp)
-        val evolvedTo = if (newStage != prevStage) newStage else null
+        val newPartnerStage = partnerStageForXp(finalState.totalXp)
+        val evolvedTo = if (newPartnerStage != prevStage) newPartnerStage else null
 
         val prevAttended = currentState.attendedDaysCount
         val newAttended = finalState.attendedDaysCount
@@ -120,13 +145,14 @@ object ProgressionEngine {
 
         val summary = RewardSummary(
             day = day,
-            roleCompleted = role,
+            stageCompleted = stage,
+            isPerfectClear = nowPerfect,
             earnedXp = earnedXp,
+            earnedCoins = earnedCoins,
             starsAfter = updatedDay.stars,
             newBadges = newlyUnlockedBadges,
             evolvedTo = evolvedTo,
             unlockedCoupons = unlockedCoupons,
-            isDayFullyComplete = updatedDay.isFullyCompleted,
             is30DayGraduated = finalState.attendedDaysCount >= 30 && prevAttended < 30
         )
 
@@ -154,18 +180,20 @@ object ProgressionEngine {
         val attended = state.attendedDaysCount
 
         if (attended >= 1) result += "first_talk"
-        if (state.dayProgressMap.values.any { it.isFullyCompleted }) result += "role_swap_master"
+        if (state.perfectDaysCount >= 1) result += "first_perfect"
+        if (state.dayProgressMap.values.any { it.completedRoleA && it.completedRoleB }) {
+            result += "role_swap_master"
+        }
+        if (state.totalWordsTyped >= 20) result += "typing_pro"
+        if (state.totalSentencesAssembled >= 12) result += "block_builder"
         if (state.maxStreak >= 3) result += "streak_3"
         if (state.maxStreak >= 7) result += "streak_7"
         if (state.maxStreak >= 14) result += "streak_14"
-        if ((1..7).all { (state.dayProgressMap[it]?.stars ?: 0) >= 1 }) result += "week_1_clear"
-        if ((8..14).all { (state.dayProgressMap[it]?.stars ?: 0) >= 1 }) result += "week_2_clear"
-        if ((15..21).all { (state.dayProgressMap[it]?.stars ?: 0) >= 1 }) result += "week_3_clear"
-        if ((22..28).all { (state.dayProgressMap[it]?.stars ?: 0) >= 1 }) result += "week_4_clear"
-        if (state.totalSentencesSpoken >= 30) result += "sentences_30"
-        if (state.totalSentencesSpoken >= 100) result += "sentences_100"
-        if (state.totalSentencesSpoken >= 200) result += "sentences_200"
-        if (state.challengeModeClears >= 1) result += "challenge_hero"
+        if ((1..7).all { (state.dayProgressMap[it]?.completedStageCount ?: 0) >= 1 }) result += "week_1_clear"
+        if ((8..14).all { (state.dayProgressMap[it]?.completedStageCount ?: 0) >= 1 }) result += "week_2_clear"
+        if ((15..21).all { (state.dayProgressMap[it]?.completedStageCount ?: 0) >= 1 }) result += "week_3_clear"
+        if ((22..28).all { (state.dayProgressMap[it]?.completedStageCount ?: 0) >= 1 }) result += "week_4_clear"
+        if (state.perfectDaysCount >= 10) result += "perfect_10"
         if (attended >= 15) result += "halfway_15"
         if (attended >= 30) result += "vacation_champion"
 
