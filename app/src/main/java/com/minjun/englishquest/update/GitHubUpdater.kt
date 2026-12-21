@@ -102,7 +102,8 @@ class GitHubUpdater(private val context: Context) {
             currentVersionName: String,
             currentVersionCode: Int
         ): UpdateInfo? {
-            val manifest = json.decodeFromString<HubAppManifest>(rawJson)
+            val cleaned = rawJson.trimStart('\uFEFF').trim()
+            val manifest = json.decodeFromString<HubAppManifest>(cleaned)
             if (manifest.apkDownloadUrl.isBlank() || manifest.versionName.isBlank()) return null
 
             val isNewerByName = VersionComparator.isNewer(manifest.versionName, currentVersionName)

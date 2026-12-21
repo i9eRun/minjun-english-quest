@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MinjunEnglishQuest" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#FF1E88E5</item>
-        <item name="android:navigationBarColor">#FFF8FAFF</item>
-    </style>
+    <style name="Theme.MinjunEnglishQuest" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

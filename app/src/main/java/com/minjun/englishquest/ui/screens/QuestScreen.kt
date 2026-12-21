@@ -17,12 +17,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -130,7 +137,7 @@ fun QuestScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // 게임 아케이드 상단 HUD + 4단계 스테이지 바
+            // 게임 아케이드 상단 HUD + 4단계 스테이지 바 (상단 상태바·카메라 홀 안전 여백 적용)
             Surface(shadowElevation = 6.dp) {
                 Column(
                     modifier = Modifier
@@ -138,6 +145,7 @@ fun QuestScreen(
                         .background(
                             Brush.horizontalGradient(listOf(QuestDeepBlue, QuestBlue, QuestPurple))
                         )
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                         .padding(horizontal = 8.dp, vertical = 8.dp)
                 ) {
                     Row(
@@ -531,12 +539,13 @@ private fun Stage1BriefingContent(
             }
         }
 
-        // 하단 2단계 출격 버튼
+        // 하단 2단계 출격 버튼 (안드로이드 하단 내비게이션 바 겹침 방지)
         Surface(color = Color.White, shadowElevation = 8.dp) {
             Button(
                 onClick = onCompleteStage1,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(14.dp)
                     .height(56.dp),
                 shape = RoundedCornerShape(18.dp),
@@ -640,7 +649,7 @@ private fun Stage2SpeakingContent(
             }
         }
 
-        // 하단 조작 패널 (마이크 + 발음 듣기 + 항상 보이는 "다음으로 넘어가기" 버튼!)
+        // 하단 조작 패널 (안드로이드 하단 홈/뒤로가기 바 겹침 방지)
         Surface(
             color = Color.White,
             shadowElevation = 10.dp,
@@ -649,6 +658,7 @@ private fun Stage2SpeakingContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -814,6 +824,8 @@ private fun Stage3TypingQuizContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -996,6 +1008,7 @@ private fun Stage4ScrambleContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
